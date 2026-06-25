@@ -1,0 +1,38 @@
+spring:
+  application:
+    name: e-flow-learning
+
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5434/e-flow-learning-db}
+    username: ${DATABASE_USERNAME:postgres}
+    password: ${DATABASE_PASSWORD:123456}
+    driver-class-name: org.postgresql.Driver
+  flyway:
+    enabled: true
+    baseline-on-migrate: false
+    locations: classpath:db/migration
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+        default_batch_fetch_size: 100
+    show-sql: true
+
+jwt:
+  secret: ${JWT_SECRET:As28ciLqFgPd8fvNXPqdL1T44cv5gqqKxSVaHRncbJNfDvbRArE1DXlRBZkFvIxX9ZS1Rb6C1LA3ychRU+hDrg==}
+  access-token:
+    expiration-time: ${ACCESS_TOKEN_EXPIRATION_TIME:900000}
+  refresh-token:
+    expiration-time: ${REFRESH_TOKEN_EXPIRATION_TIME:1209600000}
+  cookie-name:
+    access: access-token
+    refresh: refresh-token
+
+logging:
+  level:
+    com.rabbyte.bookrentalsystem: DEBUG
