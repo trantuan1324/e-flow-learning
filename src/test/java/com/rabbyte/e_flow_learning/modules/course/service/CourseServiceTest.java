@@ -82,13 +82,13 @@ class CourseServiceTest {
         course.setInstructor(instructor);
 
         courseResponse = new CourseResponse(
-                courseId.toString(),
+                courseId,
                 course.getTitle(),
                 course.getDescription(),
                 course.getThumbnailUrl(),
                 course.getPrice(),
                 course.getStatus().name(),
-                instructor.getId().toString(),
+                instructor.getId(),
                 Instant.now(),
                 Instant.now()
         );
@@ -127,8 +127,8 @@ class CourseServiceTest {
         when(courseRepository.findById(courseId)).thenReturn(Optional.of(course));
         when(courseRepository.save(course)).thenReturn(course);
         when(courseMapper.toCourseResponse(course)).thenReturn(new CourseResponse(
-                courseId.toString(), request.title(), request.description(), request.thumbnailUrl(), request.price(),
-                CourseStatus.DRAFT.name(), instructor.getId().toString(), Instant.now(), Instant.now()
+                courseId, request.title(), request.description(), request.thumbnailUrl(), request.price(),
+                CourseStatus.DRAFT.name(), instructor.getId(), Instant.now(), Instant.now()
         ));
 
         // When
@@ -180,8 +180,8 @@ class CourseServiceTest {
         when(courseRepository.findById(courseId)).thenReturn(Optional.of(course));
         when(courseRepository.save(course)).thenReturn(course);
         when(courseMapper.toCourseResponse(course)).thenReturn(new CourseResponse(
-                courseId.toString(), course.getTitle(), course.getDescription(), course.getThumbnailUrl(), course.getPrice(),
-                CourseStatus.PUBLISHED.name(), instructor.getId().toString(), Instant.now(), Instant.now()
+                courseId, course.getTitle(), course.getDescription(), course.getThumbnailUrl(), course.getPrice(),
+                CourseStatus.PUBLISHED.name(), instructor.getId(), Instant.now(), Instant.now()
         ));
 
         // When
@@ -209,8 +209,8 @@ class CourseServiceTest {
         when(courseRepository.findById(courseId)).thenReturn(Optional.of(course));
         when(courseRepository.save(course)).thenReturn(course);
         when(courseMapper.toCourseResponse(course)).thenReturn(new CourseResponse(
-                courseId.toString(), course.getTitle(), course.getDescription(), course.getThumbnailUrl(), course.getPrice(),
-                CourseStatus.ARCHIVED.name(), instructor.getId().toString(), Instant.now(), Instant.now()
+                courseId, course.getTitle(), course.getDescription(), course.getThumbnailUrl(), course.getPrice(),
+                CourseStatus.ARCHIVED.name(), instructor.getId(), Instant.now(), Instant.now()
         ));
 
         // When
@@ -228,8 +228,8 @@ class CourseServiceTest {
         when(courseRepository.findById(courseId)).thenReturn(Optional.of(course));
         when(courseRepository.save(course)).thenReturn(course);
         when(courseMapper.toCourseResponse(course)).thenReturn(new CourseResponse(
-                courseId.toString(), course.getTitle(), course.getDescription(), course.getThumbnailUrl(), course.getPrice(),
-                CourseStatus.ARCHIVED.name(), instructor.getId().toString(), Instant.now(), Instant.now()
+                courseId, course.getTitle(), course.getDescription(), course.getThumbnailUrl(), course.getPrice(),
+                CourseStatus.ARCHIVED.name(), instructor.getId(), Instant.now(), Instant.now()
         ));
 
         // When

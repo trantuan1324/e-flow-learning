@@ -86,8 +86,8 @@ class CourseControllerTest {
         // Given
         String requestBody = "{\"title\":\"Java Programming\",\"description\":\"Learn Java\",\"thumbnailUrl\":\"http://thumb.png\",\"price\":99.99}";
         CourseResponse response = new CourseResponse(
-                UUID.randomUUID().toString(), "Java Programming", "Learn Java", "http://thumb.png",
-                BigDecimal.valueOf(99.99), "DRAFT", currentUser.getId().toString(), Instant.now(), Instant.now()
+                UUID.randomUUID(), "Java Programming", "Learn Java", "http://thumb.png",
+                BigDecimal.valueOf(99.99), "DRAFT", currentUser.getId(), Instant.now(), Instant.now()
         );
 
         when(courseService.createCourse(any(CreateCourseRequest.class), any(User.class))).thenReturn(response);
@@ -124,8 +124,8 @@ class CourseControllerTest {
         UUID courseId = UUID.randomUUID();
         String requestBody = "{\"title\":\"Updated Java\",\"description\":\"Updated Description\",\"thumbnailUrl\":\"http://new.png\",\"price\":149.99}";
         CourseResponse response = new CourseResponse(
-                courseId.toString(), "Updated Java", "Updated Description", "http://new.png",
-                BigDecimal.valueOf(149.99), "DRAFT", currentUser.getId().toString(), Instant.now(), Instant.now()
+                courseId, "Updated Java", "Updated Description", "http://new.png",
+                BigDecimal.valueOf(149.99), "DRAFT", currentUser.getId(), Instant.now(), Instant.now()
         );
 
         when(courseService.updateCourse(eq(courseId), any(UpdateCourseRequest.class), any(User.class))).thenReturn(response);
@@ -157,8 +157,8 @@ class CourseControllerTest {
         // Given
         UUID courseId = UUID.randomUUID();
         CourseResponse response = new CourseResponse(
-                courseId.toString(), "Java", "Learn Java", "url", BigDecimal.TEN,
-                "PUBLISHED", currentUser.getId().toString(), Instant.now(), Instant.now()
+                courseId, "Java", "Learn Java", "url", BigDecimal.TEN,
+                "PUBLISHED", currentUser.getId(), Instant.now(), Instant.now()
         );
 
         when(courseService.publishCourse(eq(courseId), any(User.class))).thenReturn(response);
@@ -175,8 +175,8 @@ class CourseControllerTest {
         // Given
         UUID courseId = UUID.randomUUID();
         CourseResponse response = new CourseResponse(
-                courseId.toString(), "Java", "Learn Java", "url", BigDecimal.TEN,
-                "ARCHIVED", currentUser.getId().toString(), Instant.now(), Instant.now()
+                courseId, "Java", "Learn Java", "url", BigDecimal.TEN,
+                "ARCHIVED", currentUser.getId(), Instant.now(), Instant.now()
         );
 
         when(courseService.archiveCourse(eq(courseId), any(User.class))).thenReturn(response);
@@ -192,8 +192,8 @@ class CourseControllerTest {
     void shouldGetPublishedCourses() throws Exception {
         // Given
         CourseResponse response = new CourseResponse(
-                UUID.randomUUID().toString(), "Java", "Learn Java", "url", BigDecimal.TEN,
-                "PUBLISHED", currentUser.getId().toString(), Instant.now(), Instant.now()
+                UUID.randomUUID(), "Java", "Learn Java", "url", BigDecimal.TEN,
+                "PUBLISHED", currentUser.getId(), Instant.now(), Instant.now()
         );
 
         when(courseService.getPublishedCourses(any(Pageable.class))).thenReturn(new PageImpl<>(Collections.singletonList(response), PageRequest.of(0, 10), 1));
@@ -211,8 +211,8 @@ class CourseControllerTest {
     void shouldGetInstructorCourses() throws Exception {
         // Given
         CourseResponse response = new CourseResponse(
-                UUID.randomUUID().toString(), "Java", "Learn Java", "url", BigDecimal.TEN,
-                "DRAFT", currentUser.getId().toString(), Instant.now(), Instant.now()
+                UUID.randomUUID(), "Java", "Learn Java", "url", BigDecimal.TEN,
+                "DRAFT", currentUser.getId(), Instant.now(), Instant.now()
         );
 
         when(courseService.getInstructorCourses(any(Pageable.class), any(User.class))).thenReturn(new PageImpl<>(Collections.singletonList(response), PageRequest.of(0, 10), 1));
