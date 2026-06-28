@@ -1,0 +1,6 @@
+package com.rabbyte.e_flow_learning.modules.user.constant;
+
+public enum Provider {
+    LOCAL, 
+    GOOGLE
+}

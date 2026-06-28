@@ -3,9 +3,7 @@ package com.rabbyte.e_flow_learning.modules.course.domain;
 import java.math.BigDecimal;
 import java.util.UUID;
 
-import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UuidGenerator;
-import org.hibernate.type.SqlTypes;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -21,8 +19,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import com.rabbyte.e_flow_learning.modules.course.constant.CourseStatus;
 import com.rabbyte.e_flow_learning.modules.user.domain.User;
-import com.rabbyte.e_flow_learning.shared.constant.CourseStatus;
 import com.rabbyte.e_flow_learning.shared.domain.BaseEntity;
 
 @Entity
@@ -52,10 +50,9 @@ public class Course extends BaseEntity {
 
     @Column(name = "status", nullable = false)
     @Enumerated(EnumType.STRING)
-    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
-    private CourseStatus status;
+    private CourseStatus status = CourseStatus.DRAFT;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "instructor_id")
-    private User user;
+    private User instructor;
 }

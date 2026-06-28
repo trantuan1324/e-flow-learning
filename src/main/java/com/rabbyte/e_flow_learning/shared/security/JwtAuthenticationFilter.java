@@ -9,8 +9,8 @@ import org.springframework.security.web.authentication.WebAuthenticationDetailsS
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
+import com.rabbyte.e_flow_learning.modules.user.constant.Role;
 import com.rabbyte.e_flow_learning.modules.user.domain.User;
-import com.rabbyte.e_flow_learning.shared.constant.Role;
 
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;

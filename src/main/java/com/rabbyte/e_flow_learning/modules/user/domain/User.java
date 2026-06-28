@@ -11,8 +11,8 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
 import com.rabbyte.e_flow_learning.modules.course.domain.Course;
-import com.rabbyte.e_flow_learning.shared.constant.Provider;
-import com.rabbyte.e_flow_learning.shared.constant.Role;
+import com.rabbyte.e_flow_learning.modules.user.constant.Provider;
+import com.rabbyte.e_flow_learning.modules.user.constant.Role;
 import com.rabbyte.e_flow_learning.shared.domain.BaseEntity;
 
 import jakarta.persistence.Column;
@@ -63,7 +63,7 @@ public class User extends BaseEntity implements UserDetails {
     @Column(name = "role")
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.NAMED_ENUM)
-    private Role role;
+    private Role role = Role.STUDENT;
 
     @Column(name = "is_active")
     private Boolean isActive;

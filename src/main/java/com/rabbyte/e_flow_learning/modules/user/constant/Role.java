@@ -1,4 +1,4 @@
-package com.rabbyte.e_flow_learning.shared.constant;
+package com.rabbyte.e_flow_learning.modules.user.constant;
 
 public enum Role {
     ADMIN,
