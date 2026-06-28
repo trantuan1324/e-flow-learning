@@ -1,6 +1,5 @@
 package com.rabbyte.e_flow_learning.modules.course.service.impl;
 
-import java.math.BigDecimal;
 import java.util.UUID;
 
 import org.springframework.data.domain.Page;
