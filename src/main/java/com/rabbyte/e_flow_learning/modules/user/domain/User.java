@@ -2,12 +2,15 @@ package com.rabbyte.e_flow_learning.modules.user.domain;
 
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
+import com.rabbyte.e_flow_learning.modules.course.domain.Course;
 import com.rabbyte.e_flow_learning.shared.constant.Provider;
 import com.rabbyte.e_flow_learning.shared.constant.Role;
 import com.rabbyte.e_flow_learning.shared.domain.BaseEntity;
@@ -17,8 +20,8 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -26,6 +29,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.annotations.UuidGenerator;
 import org.hibernate.type.SqlTypes;
 
 @Entity
@@ -36,7 +40,9 @@ import org.hibernate.type.SqlTypes;
 @NoArgsConstructor
 public class User extends BaseEntity implements UserDetails {
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
+    @GeneratedValue
+    @UuidGenerator(style = UuidGenerator.Style.TIME)
+    @Column(name = "id", updatable = false, nullable = false)
     private UUID id;
 
     @Column(name = "avatar_url")
@@ -69,6 +75,9 @@ public class User extends BaseEntity implements UserDetails {
 
     @Column(name = "provider_id")
     private String providerId;
+
+    @OneToMany(mappedBy = "user")
+    private Set<Course> courses = new HashSet<>();
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
