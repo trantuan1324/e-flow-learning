@@ -93,7 +93,7 @@ public class AuthServiceImpl implements AuthService {
         }
 
         // Invalidate tất cả refresh token cũ của user
-        refreshTokenRepository.revokeAllByUser(user);
+        refreshTokenRepository.revokeAllByUserId(user.getId());
 
         // Tạo refresh token mới, lưu DB
         String accessToken = jwtService.generateAccessToken(user);
@@ -117,24 +117,27 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public AuthResponse refresh(RefreshTokenRequest request) {
-        log.debug("Refresh token: {}", request.refreshToken());
+        log.debug("Refreshing token");
 
-        if (request.refreshToken() == null) {
+        RefreshToken refreshTokenEntity = refreshTokenRepository.findByTokenWithLock(request.refreshToken())
+                .orElseThrow(() -> new InvalidCredentialsException("Refresh token is invalid or expired"));
+
+        User user = refreshTokenEntity.getUser();
+
+        if (Boolean.TRUE.equals(refreshTokenEntity.getIsRevoked())) {
+            // Token reuse detected - revoke all tokens of the user for security!
+            log.warn("Security Alert: Refresh token reuse detected for user ID: {}", user.getId());
+            refreshTokenRepository.revokeAllByUserId(user.getId());
             throw new InvalidCredentialsException("Refresh token is invalid or expired");
         }
 
-        RefreshToken refreshTokenEntity = refreshTokenRepository.findByToken(request.refreshToken())
-                .orElseThrow(() -> new InvalidCredentialsException("Refresh token is invalid or expired"));
-
-        if (Boolean.TRUE.equals(refreshTokenEntity.getIsRevoked()) || 
-            refreshTokenEntity.getExpiresAt().isBefore(Instant.now())) {
+        if (refreshTokenEntity.getExpiresAt().isBefore(Instant.now())) {
             throw new InvalidCredentialsException("Refresh token is invalid or expired");
         }
 
         refreshTokenEntity.setIsRevoked(true);
         refreshTokenRepository.save(refreshTokenEntity);
 
-        User user = refreshTokenEntity.getUser();
         String newAccessToken = jwtService.generateAccessToken(user);
 
         String newRefreshTokenStr = jwtService.generateRefreshToken();
@@ -155,11 +158,7 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public void logout(RefreshTokenRequest request) {
-        if (request.refreshToken() == null) {
-            throw new InvalidCredentialsException("Refresh token is required");
-        }
-
-        RefreshToken refreshTokenEntity = refreshTokenRepository.findByToken(request.refreshToken())
+        RefreshToken refreshTokenEntity = refreshTokenRepository.findByTokenWithLock(request.refreshToken())
                 .orElseThrow(() -> new InvalidCredentialsException("Refresh is invalid or expires"));
 
         refreshTokenEntity.setIsRevoked(true);

@@ -150,7 +150,7 @@ class AuthServiceTest {
         assertEquals("refreshToken", response.refreshToken());
         assertEquals("test@example.com", response.user().email());
 
-        verify(refreshTokenRepository).revokeAllByUser(user);
+        verify(refreshTokenRepository).revokeAllByUserId(user.getId());
         verify(refreshTokenRepository).save(any(RefreshToken.class));
     }
 
@@ -176,7 +176,7 @@ class AuthServiceTest {
 
         // When & Then
         assertThrows(InvalidCredentialsException.class, () -> authService.login(request));
-        verify(refreshTokenRepository, never()).revokeAllByUser(any(User.class));
+        verify(refreshTokenRepository, never()).revokeAllByUserId(any(UUID.class));
     }
 
     @Test
@@ -194,7 +194,7 @@ class AuthServiceTest {
         oldToken.setExpiresAt(Instant.now().plusSeconds(1000));
         oldToken.setIsRevoked(false);
 
-        when(refreshTokenRepository.findByToken("valid-refresh-token")).thenReturn(Optional.of(oldToken));
+        when(refreshTokenRepository.findByTokenWithLock("valid-refresh-token")).thenReturn(Optional.of(oldToken));
         when(jwtService.generateAccessToken(user)).thenReturn("newAccessToken");
         when(jwtService.generateRefreshToken()).thenReturn("newRefreshToken");
         when(userMapper.toUserResponse(user)).thenReturn(new UserResponse(
@@ -232,7 +232,7 @@ class AuthServiceTest {
     void shouldThrowInvalidCredentialsExceptionWhenRefreshTokenNotFound() {
         // Given
         RefreshTokenRequest request = new RefreshTokenRequest("not-found");
-        when(refreshTokenRepository.findByToken("not-found")).thenReturn(Optional.empty());
+        when(refreshTokenRepository.findByTokenWithLock("not-found")).thenReturn(Optional.empty());
 
         // When & Then
         assertThrows(InvalidCredentialsException.class, () -> authService.refresh(request));
@@ -245,11 +245,17 @@ class AuthServiceTest {
         RefreshToken token = new RefreshToken();
         token.setIsRevoked(true);
         token.setExpiresAt(Instant.now().plusSeconds(1000));
+        
+        User user = new User();
+        user.setId(UUID.randomUUID());
+        user.setEmail("user@example.com");
+        token.setUser(user);
 
-        when(refreshTokenRepository.findByToken("revoked-token")).thenReturn(Optional.of(token));
+        when(refreshTokenRepository.findByTokenWithLock("revoked-token")).thenReturn(Optional.of(token));
 
         // When & Then
         assertThrows(InvalidCredentialsException.class, () -> authService.refresh(request));
+        verify(refreshTokenRepository).revokeAllByUserId(user.getId());
     }
 
     @Test
@@ -260,7 +266,7 @@ class AuthServiceTest {
         token.setIsRevoked(false);
         token.setExpiresAt(Instant.now().minusSeconds(10)); // expired
 
-        when(refreshTokenRepository.findByToken("expired-token")).thenReturn(Optional.of(token));
+        when(refreshTokenRepository.findByTokenWithLock("expired-token")).thenReturn(Optional.of(token));
 
         // When & Then
         assertThrows(InvalidCredentialsException.class, () -> authService.refresh(request));
@@ -274,7 +280,7 @@ class AuthServiceTest {
         token.setToken("active-token");
         token.setIsRevoked(false);
 
-        when(refreshTokenRepository.findByToken("active-token")).thenReturn(Optional.of(token));
+        when(refreshTokenRepository.findByTokenWithLock("active-token")).thenReturn(Optional.of(token));
 
         // When
         authService.logout(request);
@@ -288,7 +294,7 @@ class AuthServiceTest {
     void shouldThrowInvalidCredentialsExceptionOnLogoutWhenTokenNotFound() {
         // Given
         RefreshTokenRequest request = new RefreshTokenRequest("not-found");
-        when(refreshTokenRepository.findByToken("not-found")).thenReturn(Optional.empty());
+        when(refreshTokenRepository.findByTokenWithLock("not-found")).thenReturn(Optional.empty());
 
         // When & Then
         assertThrows(InvalidCredentialsException.class, () -> authService.logout(request));

@@ -25,8 +25,7 @@ import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
 
-import com.rabbyte.e_flow_learning.modules.course.dto.request.CreateCourseRequest;
-import com.rabbyte.e_flow_learning.modules.course.dto.request.UpdateCourseRequest;
+import com.rabbyte.e_flow_learning.modules.course.dto.request.CourseRequest;
 import com.rabbyte.e_flow_learning.modules.course.dto.response.CourseResponse;
 import com.rabbyte.e_flow_learning.modules.course.service.CourseService;
 import com.rabbyte.e_flow_learning.modules.user.constant.Role;
@@ -87,15 +86,15 @@ class CourseControllerTest {
         String requestBody = "{\"title\":\"Java Programming\",\"description\":\"Learn Java\",\"thumbnailUrl\":\"http://thumb.png\",\"price\":99.99}";
         CourseResponse response = new CourseResponse(
                 UUID.randomUUID(), "Java Programming", "Learn Java", "http://thumb.png",
-                BigDecimal.valueOf(99.99), "DRAFT", currentUser.getId(), Instant.now(), Instant.now()
+                BigDecimal.valueOf(99.99), "DRAFT", currentUser.getId(), Collections.emptySet(), Instant.now(), Instant.now()
         );
 
-        when(courseService.createCourse(any(CreateCourseRequest.class), any(User.class))).thenReturn(response);
+        when(courseService.createCourse(any(CourseRequest.class), any(User.class))).thenReturn(response);
 
         // When & Then
         mockMvc.perform(post("/api/v1/courses")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(requestBody))
+                         .contentType(MediaType.APPLICATION_JSON)
+                         .content(requestBody))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.message").value("Course created successfully"))
@@ -110,8 +109,8 @@ class CourseControllerTest {
 
         // When & Then
         mockMvc.perform(post("/api/v1/courses")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(requestBody))
+                         .contentType(MediaType.APPLICATION_JSON)
+                         .content(requestBody))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.message").value("Validation failed"))
@@ -125,15 +124,15 @@ class CourseControllerTest {
         String requestBody = "{\"title\":\"Updated Java\",\"description\":\"Updated Description\",\"thumbnailUrl\":\"http://new.png\",\"price\":149.99}";
         CourseResponse response = new CourseResponse(
                 courseId, "Updated Java", "Updated Description", "http://new.png",
-                BigDecimal.valueOf(149.99), "DRAFT", currentUser.getId(), Instant.now(), Instant.now()
+                BigDecimal.valueOf(149.99), "DRAFT", currentUser.getId(), Collections.emptySet(), Instant.now(), Instant.now()
         );
 
-        when(courseService.updateCourse(eq(courseId), any(UpdateCourseRequest.class), any(User.class))).thenReturn(response);
+        when(courseService.updateCourse(eq(courseId), any(CourseRequest.class), any(User.class))).thenReturn(response);
 
         // When & Then
         mockMvc.perform(put("/api/v1/courses/{id}", courseId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(requestBody))
+                         .contentType(MediaType.APPLICATION_JSON)
+                         .content(requestBody))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.title").value("Updated Java"));
@@ -147,9 +146,7 @@ class CourseControllerTest {
 
         // When & Then
         mockMvc.perform(delete("/api/v1/courses/{id}", courseId))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.message").value("Course deleted successfully"));
+                .andExpect(status().isNoContent());
     }
 
     @Test
@@ -158,7 +155,7 @@ class CourseControllerTest {
         UUID courseId = UUID.randomUUID();
         CourseResponse response = new CourseResponse(
                 courseId, "Java", "Learn Java", "url", BigDecimal.TEN,
-                "PUBLISHED", currentUser.getId(), Instant.now(), Instant.now()
+                "PUBLISHED", currentUser.getId(), Collections.emptySet(), Instant.now(), Instant.now()
         );
 
         when(courseService.publishCourse(eq(courseId), any(User.class))).thenReturn(response);
@@ -176,7 +173,7 @@ class CourseControllerTest {
         UUID courseId = UUID.randomUUID();
         CourseResponse response = new CourseResponse(
                 courseId, "Java", "Learn Java", "url", BigDecimal.TEN,
-                "ARCHIVED", currentUser.getId(), Instant.now(), Instant.now()
+                "ARCHIVED", currentUser.getId(), Collections.emptySet(), Instant.now(), Instant.now()
         );
 
         when(courseService.archiveCourse(eq(courseId), any(User.class))).thenReturn(response);
@@ -193,15 +190,15 @@ class CourseControllerTest {
         // Given
         CourseResponse response = new CourseResponse(
                 UUID.randomUUID(), "Java", "Learn Java", "url", BigDecimal.TEN,
-                "PUBLISHED", currentUser.getId(), Instant.now(), Instant.now()
+                "PUBLISHED", currentUser.getId(), Collections.emptySet(), Instant.now(), Instant.now()
         );
 
         when(courseService.getPublishedCourses(any(Pageable.class))).thenReturn(new PageImpl<>(Collections.singletonList(response), PageRequest.of(0, 10), 1));
 
         // When & Then
         mockMvc.perform(get("/api/v1/courses")
-                        .param("page", "0")
-                        .param("size", "10"))
+                         .param("page", "0")
+                         .param("size", "10"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.content[0].title").value("Java"));
@@ -212,15 +209,15 @@ class CourseControllerTest {
         // Given
         CourseResponse response = new CourseResponse(
                 UUID.randomUUID(), "Java", "Learn Java", "url", BigDecimal.TEN,
-                "DRAFT", currentUser.getId(), Instant.now(), Instant.now()
+                "DRAFT", currentUser.getId(), Collections.emptySet(), Instant.now(), Instant.now()
         );
 
         when(courseService.getInstructorCourses(any(Pageable.class), any(User.class))).thenReturn(new PageImpl<>(Collections.singletonList(response), PageRequest.of(0, 10), 1));
 
         // When & Then
         mockMvcInstructor.perform(get("/api/v1/instructor/courses")
-                        .param("page", "0")
-                        .param("size", "10"))
+                         .param("page", "0")
+                         .param("size", "10"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.content[0].title").value("Java"));

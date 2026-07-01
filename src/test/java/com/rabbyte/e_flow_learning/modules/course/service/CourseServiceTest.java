@@ -19,11 +19,13 @@ import org.springframework.data.domain.Pageable;
 
 import com.rabbyte.e_flow_learning.modules.course.constant.CourseStatus;
 import com.rabbyte.e_flow_learning.modules.course.domain.Course;
-import com.rabbyte.e_flow_learning.modules.course.dto.request.CreateCourseRequest;
-import com.rabbyte.e_flow_learning.modules.course.dto.request.UpdateCourseRequest;
+import com.rabbyte.e_flow_learning.modules.course.dto.request.CourseRequest;
 import com.rabbyte.e_flow_learning.modules.course.dto.response.CourseResponse;
 import com.rabbyte.e_flow_learning.modules.course.mapper.CourseMapper;
+import com.rabbyte.e_flow_learning.modules.course.mapper.category.CategoryMapper;
 import com.rabbyte.e_flow_learning.modules.course.repository.CourseRepository;
+import com.rabbyte.e_flow_learning.modules.course.repository.category.CategoryRepository;
+import com.rabbyte.e_flow_learning.modules.course.repository.category_course.CategoryCourseRepository;
 import com.rabbyte.e_flow_learning.modules.course.service.impl.CourseServiceImpl;
 import com.rabbyte.e_flow_learning.modules.user.constant.Role;
 import com.rabbyte.e_flow_learning.modules.user.domain.User;
@@ -43,6 +45,15 @@ class CourseServiceTest {
 
     @Mock
     private CourseMapper courseMapper;
+
+    @Mock
+    private CategoryRepository categoryRepository;
+
+    @Mock
+    private CategoryCourseRepository categoryCourseRepository;
+
+    @Mock
+    private CategoryMapper categoryMapper;
 
     @InjectMocks
     private CourseServiceImpl courseService;
@@ -64,7 +75,7 @@ class CourseServiceTest {
         otherUser = new User();
         otherUser.setId(UUID.randomUUID());
         otherUser.setEmail("other@example.com");
-        otherUser.setRole(Role.STUDENT);
+        otherUser.setRole(Role.INSTRUCTOR);
 
         admin = new User();
         admin.setId(UUID.randomUUID());
@@ -75,7 +86,7 @@ class CourseServiceTest {
         course = new Course();
         course.setId(courseId);
         course.setTitle("Java Programming");
-        course.setDescription("Learn Java from scratch");
+        course.setDescription("Learn Java");
         course.setThumbnailUrl("http://image.png");
         course.setPrice(BigDecimal.valueOf(99.99));
         course.setStatus(CourseStatus.DRAFT);
@@ -89,6 +100,7 @@ class CourseServiceTest {
                 course.getPrice(),
                 course.getStatus().name(),
                 instructor.getId(),
+                Collections.emptySet(),
                 Instant.now(),
                 Instant.now()
         );
@@ -97,9 +109,9 @@ class CourseServiceTest {
     @Test
     void shouldCreateCourseSuccessfully() {
         // Given
-        CreateCourseRequest request = new CreateCourseRequest("Java Programming", "Learn Java from scratch", "http://image.png", BigDecimal.valueOf(99.99));
+        CourseRequest request = new CourseRequest("Java Programming", "Learn Java from scratch", "http://image.png", BigDecimal.valueOf(99.99), null);
         when(courseRepository.save(any(Course.class))).thenReturn(course);
-        when(courseMapper.toCourseResponse(any(Course.class))).thenReturn(courseResponse);
+        when(courseMapper.toCourseResponse(any(Course.class), anySet())).thenReturn(courseResponse);
 
         // When
         CourseResponse result = courseService.createCourse(request, instructor);
@@ -113,7 +125,7 @@ class CourseServiceTest {
     @Test
     void shouldThrowExceptionWhenCreatingCourseWithNegativePrice() {
         // Given
-        CreateCourseRequest request = new CreateCourseRequest("Java Programming", "Learn Java", "http://image.png", BigDecimal.valueOf(-10.00));
+        CourseRequest request = new CourseRequest("Java Programming", "Learn Java", "http://image.png", BigDecimal.valueOf(-10.00), null);
 
         // When & Then
         assertThrows(IllegalArgumentException.class, () -> courseService.createCourse(request, instructor));
@@ -123,12 +135,13 @@ class CourseServiceTest {
     @Test
     void shouldUpdateCourseSuccessfully() {
         // Given
-        UpdateCourseRequest request = new UpdateCourseRequest("Updated Title", "Updated Description", "http://new.png", BigDecimal.valueOf(149.99));
+        CourseRequest request = new CourseRequest("Updated Title", "Updated Description", "http://new.png", BigDecimal.valueOf(149.99), null);
         when(courseRepository.findById(courseId)).thenReturn(Optional.of(course));
         when(courseRepository.save(course)).thenReturn(course);
-        when(courseMapper.toCourseResponse(course)).thenReturn(new CourseResponse(
+        when(categoryCourseRepository.findAllByCourseId(courseId)).thenReturn(Collections.emptyList());
+        when(courseMapper.toCourseResponse(eq(course), anySet())).thenReturn(new CourseResponse(
                 courseId, request.title(), request.description(), request.thumbnailUrl(), request.price(),
-                CourseStatus.DRAFT.name(), instructor.getId(), Instant.now(), Instant.now()
+                CourseStatus.DRAFT.name(), instructor.getId(), Collections.emptySet(), Instant.now(), Instant.now()
         ));
 
         // When
@@ -143,11 +156,11 @@ class CourseServiceTest {
     @Test
     void shouldThrowForbiddenWhenNonOwnerUpdatesCourse() {
         // Given
-        UpdateCourseRequest request = new UpdateCourseRequest("Updated Title", "Updated Description", "http://new.png", BigDecimal.valueOf(149.99));
+        CourseRequest request = new CourseRequest("Updated Title", "Updated Description", "http://new.png", BigDecimal.valueOf(149.99), null);
         when(courseRepository.findById(courseId)).thenReturn(Optional.of(course));
 
         // When & Then
-        assertThrows(ForbiddenException.class, () -> courseService.updateCourse(courseId, request, otherUser));
+        assertThrows(ResourceNotFoundException.class, () -> courseService.updateCourse(courseId, request, otherUser));
         verify(courseRepository, never()).save(any(Course.class));
     }
 
@@ -160,6 +173,7 @@ class CourseServiceTest {
         courseService.deleteCourse(courseId, instructor);
 
         // Then
+        verify(categoryCourseRepository).deleteAllByCourseId(courseId);
         verify(courseRepository).delete(course);
     }
 
@@ -169,7 +183,7 @@ class CourseServiceTest {
         when(courseRepository.findById(courseId)).thenReturn(Optional.of(course));
 
         // When & Then
-        assertThrows(ForbiddenException.class, () -> courseService.deleteCourse(courseId, otherUser));
+        assertThrows(ResourceNotFoundException.class, () -> courseService.deleteCourse(courseId, otherUser));
         verify(courseRepository, never()).delete(any(Course.class));
     }
 
@@ -179,9 +193,10 @@ class CourseServiceTest {
         course.setStatus(CourseStatus.DRAFT);
         when(courseRepository.findById(courseId)).thenReturn(Optional.of(course));
         when(courseRepository.save(course)).thenReturn(course);
-        when(courseMapper.toCourseResponse(course)).thenReturn(new CourseResponse(
+        when(categoryCourseRepository.findAllByCourseId(courseId)).thenReturn(Collections.emptyList());
+        when(courseMapper.toCourseResponse(eq(course), anySet())).thenReturn(new CourseResponse(
                 courseId, course.getTitle(), course.getDescription(), course.getThumbnailUrl(), course.getPrice(),
-                CourseStatus.PUBLISHED.name(), instructor.getId(), Instant.now(), Instant.now()
+                CourseStatus.PUBLISHED.name(), instructor.getId(), Collections.emptySet(), Instant.now(), Instant.now()
         ));
 
         // When
@@ -208,9 +223,10 @@ class CourseServiceTest {
         course.setStatus(CourseStatus.PUBLISHED);
         when(courseRepository.findById(courseId)).thenReturn(Optional.of(course));
         when(courseRepository.save(course)).thenReturn(course);
-        when(courseMapper.toCourseResponse(course)).thenReturn(new CourseResponse(
+        when(categoryCourseRepository.findAllByCourseId(courseId)).thenReturn(Collections.emptyList());
+        when(courseMapper.toCourseResponse(eq(course), anySet())).thenReturn(new CourseResponse(
                 courseId, course.getTitle(), course.getDescription(), course.getThumbnailUrl(), course.getPrice(),
-                CourseStatus.ARCHIVED.name(), instructor.getId(), Instant.now(), Instant.now()
+                CourseStatus.ARCHIVED.name(), instructor.getId(), Collections.emptySet(), Instant.now(), Instant.now()
         ));
 
         // When
@@ -227,9 +243,10 @@ class CourseServiceTest {
         course.setStatus(CourseStatus.PUBLISHED);
         when(courseRepository.findById(courseId)).thenReturn(Optional.of(course));
         when(courseRepository.save(course)).thenReturn(course);
-        when(courseMapper.toCourseResponse(course)).thenReturn(new CourseResponse(
+        when(categoryCourseRepository.findAllByCourseId(courseId)).thenReturn(Collections.emptyList());
+        when(courseMapper.toCourseResponse(eq(course), anySet())).thenReturn(new CourseResponse(
                 courseId, course.getTitle(), course.getDescription(), course.getThumbnailUrl(), course.getPrice(),
-                CourseStatus.ARCHIVED.name(), instructor.getId(), Instant.now(), Instant.now()
+                CourseStatus.ARCHIVED.name(), instructor.getId(), Collections.emptySet(), Instant.now(), Instant.now()
         ));
 
         // When
@@ -255,7 +272,8 @@ class CourseServiceTest {
         // Given
         course.setStatus(CourseStatus.PUBLISHED);
         when(courseRepository.findById(courseId)).thenReturn(Optional.of(course));
-        when(courseMapper.toCourseResponse(course)).thenReturn(courseResponse);
+        when(categoryCourseRepository.findAllByCourseId(courseId)).thenReturn(Collections.emptyList());
+        when(courseMapper.toCourseResponse(eq(course), anySet())).thenReturn(courseResponse);
 
         // When
         CourseResponse result = courseService.getCourseById(courseId, null);
@@ -270,7 +288,8 @@ class CourseServiceTest {
         // Given
         course.setStatus(CourseStatus.DRAFT);
         when(courseRepository.findById(courseId)).thenReturn(Optional.of(course));
-        when(courseMapper.toCourseResponse(course)).thenReturn(courseResponse);
+        when(categoryCourseRepository.findAllByCourseId(courseId)).thenReturn(Collections.emptyList());
+        when(courseMapper.toCourseResponse(eq(course), anySet())).thenReturn(courseResponse);
 
         // When
         CourseResponse result = courseService.getCourseById(courseId, instructor);
@@ -295,7 +314,8 @@ class CourseServiceTest {
         Pageable pageable = PageRequest.of(0, 10);
         Page<Course> page = new PageImpl<>(Collections.singletonList(course));
         when(courseRepository.findAllByStatus(CourseStatus.PUBLISHED, pageable)).thenReturn(page);
-        when(courseMapper.toCourseResponse(course)).thenReturn(courseResponse);
+        when(categoryCourseRepository.findAllByCourseIdIn(anyCollection())).thenReturn(Collections.emptyList());
+        when(courseMapper.toCourseResponse(eq(course), anySet())).thenReturn(courseResponse);
 
         // When
         Page<CourseResponse> result = courseService.getPublishedCourses(pageable);
@@ -311,7 +331,8 @@ class CourseServiceTest {
         Pageable pageable = PageRequest.of(0, 10);
         Page<Course> page = new PageImpl<>(Collections.singletonList(course));
         when(courseRepository.findAllByInstructorId(instructor.getId(), pageable)).thenReturn(page);
-        when(courseMapper.toCourseResponse(course)).thenReturn(courseResponse);
+        when(categoryCourseRepository.findAllByCourseIdIn(anyCollection())).thenReturn(Collections.emptyList());
+        when(courseMapper.toCourseResponse(eq(course), anySet())).thenReturn(courseResponse);
 
         // When
         Page<CourseResponse> result = courseService.getInstructorCourses(pageable, instructor);

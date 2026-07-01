@@ -18,8 +18,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.rabbyte.e_flow_learning.modules.course.dto.request.CreateCourseRequest;
-import com.rabbyte.e_flow_learning.modules.course.dto.request.UpdateCourseRequest;
+import com.rabbyte.e_flow_learning.modules.course.dto.request.CourseRequest;
 import com.rabbyte.e_flow_learning.modules.course.dto.response.CourseResponse;
 import com.rabbyte.e_flow_learning.modules.course.service.CourseService;
 import com.rabbyte.e_flow_learning.modules.user.domain.User;
@@ -38,7 +37,7 @@ public class CourseController {
     @PostMapping
     @PreAuthorize("hasAuthority('INSTRUCTOR')")
     public ApiResponse<CourseResponse> createCourse(
-            @Valid @RequestBody CreateCourseRequest request,
+            @Valid @RequestBody CourseRequest request,
             @AuthenticationPrincipal User currentUser
     ) {
         CourseResponse response = courseService.createCourse(request, currentUser);
@@ -49,7 +48,7 @@ public class CourseController {
     @PreAuthorize("hasAuthority('INSTRUCTOR')")
     public ApiResponse<CourseResponse> updateCourse(
             @PathVariable UUID id,
-            @Valid @RequestBody UpdateCourseRequest request,
+            @Valid @RequestBody CourseRequest request,
             @AuthenticationPrincipal User currentUser
     ) {
         CourseResponse response = courseService.updateCourse(id, request, currentUser);

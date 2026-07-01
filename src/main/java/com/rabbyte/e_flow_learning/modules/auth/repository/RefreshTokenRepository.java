@@ -9,13 +9,19 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import com.rabbyte.e_flow_learning.modules.auth.domain.RefreshToken;
-import com.rabbyte.e_flow_learning.modules.user.domain.User;
+
+import java.util.UUID;
+
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
 
 @Repository
 public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long> {
     @Modifying
-    @Query("UPDATE RefreshToken r SET r.isRevoked = true WHERE r.user = :user AND r.isRevoked = false")
-    void revokeAllByUser(@Param("user") User user);
+    @Query("UPDATE RefreshToken rt SET rt.isRevoked = true WHERE rt.user.id = :userId AND rt.isRevoked = false")
+    void revokeAllByUserId(@Param("userId") UUID userId);
 
-    Optional<RefreshToken> findByToken(String token);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT r FROM RefreshToken r WHERE r.token = :token")
+    Optional<RefreshToken> findByTokenWithLock(@Param("token") String token);
 }

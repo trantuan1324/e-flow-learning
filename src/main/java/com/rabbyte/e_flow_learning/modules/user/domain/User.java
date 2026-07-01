@@ -76,7 +76,7 @@ public class User extends BaseEntity implements UserDetails {
     @Column(name = "provider_id")
     private String providerId;
 
-    @OneToMany(mappedBy = "user")
+    @OneToMany(mappedBy = "instructor")
     private Set<Course> courses = new HashSet<>();
 
     @Override

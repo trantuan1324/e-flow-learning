@@ -35,4 +35,4 @@ jwt:
 
 logging:
   level:
-    com.rabbyte.bookrentalsystem: DEBUG
+    com.rabbyte.e_flow_learning: DEBUG

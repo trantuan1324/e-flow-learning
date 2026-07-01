@@ -6,6 +6,7 @@ build/
 !**/src/test/**/build/
 .env
 srs/**/
+feedback/**/
 
 ### STS ###
 .apt_generated

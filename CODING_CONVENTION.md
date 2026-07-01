@@ -58,6 +58,10 @@ e_flow_learning
 - Use Lombok annotations to reduce boilerplate: `@Getter`, `@Setter`, `@NoArgsConstructor`, `@AllArgsConstructor`, `@RequiredArgsConstructor`, `@Slf4j`, and `@Builder` (where appropriate).
 - Avoid using `@Data` on JPA Entities as it overrides `hashCode`/`equals` in ways that can break lazy loading and Hibernate caching. Use `@Getter` and `@Setter` explicitly on Entities instead.
 
+### Import Style
+
+- **Imports over Fully-Qualified Names**: Always import types explicitly using `import` statements at the top of the file rather than using fully-qualified names in the code body (e.g. use `Collections` instead of `java.util.Collections`, `Collectors` instead of `java.util.stream.Collectors`, `List` instead of `java.util.List`). This keeps the code clean, readable, and consistent. Fully-qualified names should only be used to resolve class name conflicts (e.g., when using both `java.util.Date` and `java.sql.Date` in the same file).
+
 ---
 
 ## 3. Naming Conventions

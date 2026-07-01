@@ -1,6 +1,12 @@
 package com.rabbyte.e_flow_learning.modules.course.service.impl;
 
+import java.math.BigDecimal;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -9,11 +15,16 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.rabbyte.e_flow_learning.modules.course.constant.CourseStatus;
 import com.rabbyte.e_flow_learning.modules.course.domain.Course;
-import com.rabbyte.e_flow_learning.modules.course.dto.request.CreateCourseRequest;
-import com.rabbyte.e_flow_learning.modules.course.dto.request.UpdateCourseRequest;
+import com.rabbyte.e_flow_learning.modules.course.domain.category.Category;
+import com.rabbyte.e_flow_learning.modules.course.domain.category_course.CategoryCourse;
+import com.rabbyte.e_flow_learning.modules.course.dto.request.CourseRequest;
 import com.rabbyte.e_flow_learning.modules.course.dto.response.CourseResponse;
+import com.rabbyte.e_flow_learning.modules.course.dto.response.category.CategoryResponse;
 import com.rabbyte.e_flow_learning.modules.course.mapper.CourseMapper;
+import com.rabbyte.e_flow_learning.modules.course.mapper.category.CategoryMapper;
 import com.rabbyte.e_flow_learning.modules.course.repository.CourseRepository;
+import com.rabbyte.e_flow_learning.modules.course.repository.category.CategoryRepository;
+import com.rabbyte.e_flow_learning.modules.course.repository.category_course.CategoryCourseRepository;
 import com.rabbyte.e_flow_learning.modules.course.service.CourseService;
 import com.rabbyte.e_flow_learning.modules.user.constant.Role;
 import com.rabbyte.e_flow_learning.modules.user.domain.User;
@@ -32,11 +43,18 @@ public class CourseServiceImpl implements CourseService {
 
     private final CourseRepository courseRepository;
     private final CourseMapper courseMapper;
+    private final CategoryRepository categoryRepository;
+    private final CategoryCourseRepository categoryCourseRepository;
+    private final CategoryMapper categoryMapper;
 
     @Override
     @Transactional
-    public CourseResponse createCourse(CreateCourseRequest request, User currentUser) {
+    public CourseResponse createCourse(CourseRequest request, User currentUser) {
         log.debug("Creating course with title: {} for instructor: {}", request.title(), currentUser.getEmail());
+
+        if (request.price() != null && request.price().compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("Price must not be negative");
+        }
 
         Course course = new Course();
         course.setTitle(request.title());
@@ -47,12 +65,33 @@ public class CourseServiceImpl implements CourseService {
         course.setInstructor(currentUser);
 
         Course savedCourse = courseRepository.save(course);
-        return courseMapper.toCourseResponse(savedCourse);
+        
+        Set<CategoryResponse> categoryResponses = Collections.emptySet();
+        log.debug("Category IDs: {}", request.categoryIds());
+        if (request.categoryIds() != null) {
+            List<Category> categories = categoryRepository.findAllById(request.categoryIds());
+            if (categories.size() != request.categoryIds().size()) {
+                throw new ResourceNotFoundException("One or more categories not found");
+            }
+            List<CategoryCourse> courseCategories = categories.stream().map(category -> {
+                CategoryCourse cc = new CategoryCourse();
+                cc.setCourse(savedCourse);
+                cc.setCategory(category);
+                return cc;
+            }).toList();
+            categoryCourseRepository.saveAll(courseCategories);
+            
+            categoryResponses = courseCategories.stream()
+                    .map(cc -> categoryMapper.toCategoryResponse(cc.getCategory()))
+                    .collect(Collectors.toSet());
+        }
+
+        return courseMapper.toCourseResponse(savedCourse, categoryResponses);
     }
 
     @Override
     @Transactional
-    public CourseResponse updateCourse(UUID id, UpdateCourseRequest request, User currentUser) {
+    public CourseResponse updateCourse(UUID id, CourseRequest request, User currentUser) {
         log.debug("Updating course with ID: {} for user: {}", id, currentUser.getEmail());
         
         Course course = courseRepository.findById(id)
@@ -64,13 +103,52 @@ public class CourseServiceImpl implements CourseService {
             throw new ConflictException("Course must be in DRAFT status to be updated");
         }
 
+        if (request.price() != null && request.price().compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("Price must not be negative");
+        }
+
         course.setTitle(request.title());
         course.setDescription(request.description());
         course.setThumbnailUrl(request.thumbnailUrl());
         course.setPrice(request.price());
 
         Course updatedCourse = courseRepository.save(course);
-        return courseMapper.toCourseResponse(updatedCourse);
+        
+        Set<CategoryResponse> categoryResponses;
+        if (request.categoryIds() != null) {
+            
+            if (!request.categoryIds().isEmpty()) {
+                List<Category> categories = categoryRepository.findAllById(request.categoryIds());
+
+                if (categories.size() != request.categoryIds().size()) {
+                    throw new ResourceNotFoundException("One or more categories not found");
+                }
+                // Replace all existing categories
+                categoryCourseRepository.deleteAllByCourseId(id);
+
+                List<CategoryCourse> courseCategories = categories.stream().map(category -> {
+                    CategoryCourse cc = new CategoryCourse();
+                    cc.setCourse(updatedCourse);
+                    cc.setCategory(category);
+                    return cc;
+                }).toList();
+                categoryCourseRepository.saveAll(courseCategories);
+                
+                categoryResponses = courseCategories.stream()
+                        .map(cc -> categoryMapper.toCategoryResponse(cc.getCategory()))
+                        .collect(Collectors.toSet());
+            } else {
+                categoryResponses = Collections.emptySet();
+            }
+        } else {
+            // Null categoryIds means no-op: retrieve existing categories to return
+            List<Category> categories = categoryCourseRepository.findAllByCourseId(id);
+            categoryResponses = categories.stream()
+                    .map(categoryMapper::toCategoryResponse)
+                    .collect(Collectors.toSet());
+        }
+
+        return courseMapper.toCourseResponse(updatedCourse, categoryResponses);
     }
 
     @Override
@@ -87,7 +165,8 @@ public class CourseServiceImpl implements CourseService {
             throw new ConflictException("Course must be in DRAFT status to be deleted");
         }
 
-        
+        // Direct query delete from join table without @OneToMany Cascade
+        categoryCourseRepository.deleteAllByCourseId(id);
 
         courseRepository.delete(course);
     }
@@ -108,7 +187,13 @@ public class CourseServiceImpl implements CourseService {
 
         course.setStatus(CourseStatus.PUBLISHED);
         Course updatedCourse = courseRepository.save(course);
-        return courseMapper.toCourseResponse(updatedCourse);
+
+        List<Category> categories = categoryCourseRepository.findAllByCourseId(id);
+        Set<CategoryResponse> categoryResponses = categories.stream()
+                .map(categoryMapper::toCategoryResponse)
+                .collect(Collectors.toSet());
+
+        return courseMapper.toCourseResponse(updatedCourse, categoryResponses);
     }
 
     @Override
@@ -119,7 +204,6 @@ public class CourseServiceImpl implements CourseService {
         Course course = courseRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Course not found with id: " + id));
 
-        // Archive accepts owner OR admin
         if (!course.getInstructor().getId().equals(currentUser.getId()) && currentUser.getRole() != Role.ADMIN) {
             throw new ForbiddenException("You do not have permission to archive this course");
         }
@@ -130,7 +214,13 @@ public class CourseServiceImpl implements CourseService {
 
         course.setStatus(CourseStatus.ARCHIVED);
         Course updatedCourse = courseRepository.save(course);
-        return courseMapper.toCourseResponse(updatedCourse);
+
+        List<Category> categories = categoryCourseRepository.findAllByCourseId(id);
+        Set<CategoryResponse> categoryResponses = categories.stream()
+                .map(categoryMapper::toCategoryResponse)
+                .collect(Collectors.toSet());
+
+        return courseMapper.toCourseResponse(updatedCourse, categoryResponses);
     }
 
     @Override
@@ -149,21 +239,67 @@ public class CourseServiceImpl implements CourseService {
             }
         }
 
-        return courseMapper.toCourseResponse(course);
+        List<Category> categories = categoryCourseRepository.findAllByCourseId(id);
+        Set<CategoryResponse> categoryResponses = categories.stream()
+                .map(categoryMapper::toCategoryResponse)
+                .collect(Collectors.toSet());
+
+        return courseMapper.toCourseResponse(course, categoryResponses);
     }
 
     @Override
     public Page<CourseResponse> getPublishedCourses(Pageable pageable) {
         log.debug("Fetching published courses with pagination: {}", pageable);
-        return courseRepository.findAllByStatus(CourseStatus.PUBLISHED, pageable)
-                .map(courseMapper::toCourseResponse);
+        Page<Course> coursePage = courseRepository.findAllByStatus(CourseStatus.PUBLISHED, pageable);
+        return mapCoursePageToResponsePage(coursePage);
     }
 
     @Override
     public Page<CourseResponse> getInstructorCourses(Pageable pageable, User currentUser) {
         log.debug("Fetching courses for instructor: {} with pagination: {}", currentUser.getEmail(), pageable);
-        return courseRepository.findAllByInstructorId(currentUser.getId(), pageable)
-                .map(courseMapper::toCourseResponse);
+        Page<Course> coursePage = courseRepository.findAllByInstructorId(currentUser.getId(), pageable);
+        return mapCoursePageToResponsePage(coursePage);
+    }
+
+    @Override
+    public Page<CourseResponse> getCoursesByCategorySlug(String slug, Pageable pageable) {
+        log.debug("Fetching published courses by category slug: {} with pagination: {}", slug, pageable);
+        
+        if (categoryRepository.findBySlug(slug).isEmpty()) {
+            throw new ResourceNotFoundException("Category not found with slug: " + slug);
+        }
+        
+        Page<Course> coursePage = courseRepository.findAllByCategorySlug(slug, pageable);
+        return mapCoursePageToResponsePage(coursePage);
+    }
+
+    private Page<CourseResponse> mapCoursePageToResponsePage(Page<Course> coursePage) {
+        if (coursePage.isEmpty()) {
+            return coursePage.map(course -> courseMapper.toCourseResponse(course, Collections.emptySet()));
+        }
+
+        List<UUID> courseIds = coursePage.getContent().stream()
+                .map(Course::getId)
+                .toList();
+
+        List<CategoryCourse> categoryCourses = categoryCourseRepository.findAllByCourseIdIn(courseIds);
+
+        Map<UUID, Set<CategoryResponse>> courseCategoriesMap = categoryCourses.stream()
+                .collect(Collectors.groupingBy(
+                        cc -> cc.getCourse().getId(),
+                        Collectors.mapping(
+                                cc -> categoryMapper.toCategoryResponse(cc.getCategory()),
+                                Collectors.toSet()
+                        )
+                ));
+
+        return coursePage.map(course -> {
+            Set<CategoryResponse> categories = courseCategoriesMap.getOrDefault(
+                    course.getId(),
+                    Collections.emptySet()
+            );
+            return courseMapper.toCourseResponse(course, categories);
+        });
     }
 
     private void checkOwnershipNonPublishedCourse(Course course, User currentUser) {
