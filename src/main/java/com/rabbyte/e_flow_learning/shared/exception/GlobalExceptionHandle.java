@@ -5,6 +5,7 @@ import com.rabbyte.e_flow_learning.shared.response.ApiResponse;
 import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -37,6 +38,13 @@ public class GlobalExceptionHandle {
         return ApiResponse.error(ex.getMessage());
     }
 
+    @ExceptionHandler(BusinessRuleViolationException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ApiResponse<Void> handleBusinessRuleViolation(BusinessRuleViolationException ex) {
+        log.warn("Business rule violation: {}", ex.getMessage());
+        return ApiResponse.error(ex.getMessage());
+    }
+
     @ExceptionHandler(ConflictException.class)
     @ResponseStatus(HttpStatus.CONFLICT)
     public ApiResponse<Void> handleConflictException(ConflictException ex) {
@@ -58,9 +66,30 @@ public class GlobalExceptionHandle {
         return ApiResponse.error(ex.getMessage());
     }
 
-    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    @ExceptionHandler(DuplicateEnrollmentException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ApiResponse<Void> handleDuplicateEnrollmentException(DuplicateEnrollmentException ex) {
+        log.warn("Duplicate enrollment: {}", ex.getMessage());
+        return ApiResponse.error(ex.getMessage());
+    }
+
+    @ExceptionHandler(InvalidEnrollmentStateException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ApiResponse<Void> handleInvalidEnrollmentStateException(InvalidEnrollmentStateException ex) {
+        log.error("Invalid enrollment state transition: {}", ex.getMessage());
+        return ApiResponse.error(ex.getMessage());
+    }
+
+    @ExceptionHandler(DomainDataIntegrityException.class)
+    @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
+    public ApiResponse<Void> handleDomainDataIntegrityException(DomainDataIntegrityException ex) {
+        log.error("Domain data integrity violation: {}", ex.getMessage());
+        return ApiResponse.error("An internal error occurred due to data integrity violation");
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
     @ResponseStatus(HttpStatus.FORBIDDEN)
-    public ApiResponse<Void> handleAccessDeniedException(org.springframework.security.access.AccessDeniedException ex) {
+    public ApiResponse<Void> handleAccessDeniedException(AccessDeniedException ex) {
         log.error("Access denied exception: {}", ex.getMessage());
         return ApiResponse.error("Access denied");
     }

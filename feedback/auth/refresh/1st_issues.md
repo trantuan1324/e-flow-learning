@@ -10,7 +10,7 @@ if (Boolean.TRUE.equals(refreshTokenEntity.getIsRevoked()) || ...) {
 }
 ```
 
-Đây là lỗ hổng nghiêm trọng nhất, quan trọng hơn cả ownership check mà bạn đã nêu ra ban đầu.
+Đây là lỗ hổng nghiêm trọng nhất, quan trọng hơn cả ownership check đã nêu ra ban đầu.
 
 Kịch bản tấn công:
 
@@ -26,7 +26,7 @@ Code hiện tại không phân biệt được giữa "token không tồn tại 
 
 Quay lại nhận định gốc của bạn: "thiếu ownership check trong refresh". Nhìn vào code, thực ra **không có bước nào lấy current user để so sánh** — token tự nó định danh user (`refreshTokenEntity.getUser()`), đây là thiết kế đúng, không cần "ownership check" theo nghĩa so sánh với JWT principal nào đó, vì refresh endpoint **không có access token kèm theo** để so sánh.
 
-Vấn đề thực sự không phải "thiếu ownership check" — mà là **thiếu reuse detection** như mục 1.
+Vấn đề thực sự không phải "thiếu ownership check" — mà là **thiếu reuse detection**.
 
 ---
 
@@ -78,4 +78,4 @@ Bạn đã có nguyên tắc "never log credentials at any level". Refresh token
 | 3   | 🔵  | Bỏ log refresh token raw                                                                       |
 | 4   | 🟡  | Xác nhận validation ở DTO, bỏ check thừa                                                       |
 
-Câu hỏi thiết kế trước khi code: bạn muốn implement reuse detection bằng cách nào — thêm field `family_id` (token family/chain) vào `RefreshToken` entity để revoke theo nhóm, hay đơn giản hơn là khi phát hiện reuse thì revoke **toàn bộ** refresh token của `user_id` đó (không cần family tracking)?
+Câu hỏi thiết kế trước khi code: implement reuse detection bằng cách nào — thêm field `family_id` (token family/chain) vào `RefreshToken` entity để revoke theo nhóm, hay đơn giản hơn là khi phát hiện reuse thì revoke **toàn bộ** refresh token của `user_id` đó (không cần family tracking)?

@@ -19,18 +19,18 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.annotations.UuidGenerator;
 import org.hibernate.type.SqlTypes;
+import com.rabbyte.e_flow_learning.shared.annotation.GenerateUuidV7;
 
 @Entity
 @Table(name = "users")
@@ -38,10 +38,10 @@ import org.hibernate.type.SqlTypes;
 @Setter
 @AllArgsConstructor
 @NoArgsConstructor
+@Builder
 public class User extends BaseEntity implements UserDetails {
     @Id
-    @GeneratedValue
-    @UuidGenerator(style = UuidGenerator.Style.TIME)
+    @GenerateUuidV7
     @Column(name = "id", updatable = false, nullable = false)
     private UUID id;
 
@@ -59,10 +59,11 @@ public class User extends BaseEntity implements UserDetails {
 
     @Column(name = "last_name")
     private String lastName;
-    
+
     @Column(name = "role")
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.NAMED_ENUM)
+    @Builder.Default
     private Role role = Role.STUDENT;
 
     @Column(name = "is_active")

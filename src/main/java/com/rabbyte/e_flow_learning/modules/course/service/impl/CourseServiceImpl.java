@@ -1,6 +1,5 @@
 package com.rabbyte.e_flow_learning.modules.course.service.impl;
 
-import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -17,6 +16,7 @@ import com.rabbyte.e_flow_learning.modules.course.constant.CourseStatus;
 import com.rabbyte.e_flow_learning.modules.course.domain.Course;
 import com.rabbyte.e_flow_learning.modules.course.domain.category.Category;
 import com.rabbyte.e_flow_learning.modules.course.domain.category_course.CategoryCourse;
+import com.rabbyte.e_flow_learning.modules.course.dto.request.CoursePriceRequest;
 import com.rabbyte.e_flow_learning.modules.course.dto.request.CourseRequest;
 import com.rabbyte.e_flow_learning.modules.course.dto.response.CourseResponse;
 import com.rabbyte.e_flow_learning.modules.course.dto.response.category.CategoryResponse;
@@ -52,20 +52,16 @@ public class CourseServiceImpl implements CourseService {
     public CourseResponse createCourse(CourseRequest request, User currentUser) {
         log.debug("Creating course with title: {} for instructor: {}", request.title(), currentUser.getEmail());
 
-        if (request.price() != null && request.price().compareTo(BigDecimal.ZERO) < 0) {
-            throw new IllegalArgumentException("Price must not be negative");
-        }
-
-        Course course = new Course();
-        course.setTitle(request.title());
-        course.setDescription(request.description());
-        course.setThumbnailUrl(request.thumbnailUrl());
-        course.setPrice(request.price());
-        course.setStatus(CourseStatus.DRAFT);
-        course.setInstructor(currentUser);
+        Course course = Course.builder()
+                .title(request.title())
+                .description(request.description())
+                .thumbnailUrl(request.thumbnailUrl())
+                .price(request.price())
+                .instructor(currentUser)
+                .build();
 
         Course savedCourse = courseRepository.save(course);
-        
+
         Set<CategoryResponse> categoryResponses = Collections.emptySet();
         log.debug("Category IDs: {}", request.categoryIds());
         if (request.categoryIds() != null) {
@@ -103,14 +99,7 @@ public class CourseServiceImpl implements CourseService {
             throw new ConflictException("Course must be in DRAFT status to be updated");
         }
 
-        if (request.price() != null && request.price().compareTo(BigDecimal.ZERO) < 0) {
-            throw new IllegalArgumentException("Price must not be negative");
-        }
-
-        course.setTitle(request.title());
-        course.setDescription(request.description());
-        course.setThumbnailUrl(request.thumbnailUrl());
-        course.setPrice(request.price());
+        course.updateDetails(request.title(), request.description(), request.thumbnailUrl(), request.price());
 
         Course updatedCourse = courseRepository.save(course);
         
@@ -185,7 +174,8 @@ public class CourseServiceImpl implements CourseService {
             throw new ConflictException("Course must be in DRAFT status to be published");
         }
 
-        course.setStatus(CourseStatus.PUBLISHED);
+        course.publish();
+
         Course updatedCourse = courseRepository.save(course);
 
         List<Category> categories = categoryCourseRepository.findAllByCourseId(id);
@@ -212,7 +202,33 @@ public class CourseServiceImpl implements CourseService {
             throw new ConflictException("Course must be in PUBLISHED status to be archived");
         }
 
-        course.setStatus(CourseStatus.ARCHIVED);
+        course.archive();
+        Course updatedCourse = courseRepository.save(course);
+
+        List<Category> categories = categoryCourseRepository.findAllByCourseId(id);
+        Set<CategoryResponse> categoryResponses = categories.stream()
+                .map(categoryMapper::toCategoryResponse)
+                .collect(Collectors.toSet());
+
+        return courseMapper.toCourseResponse(updatedCourse, categoryResponses);
+    }
+
+    @Override
+    @Transactional
+    public CourseResponse updateCoursePrice(UUID id, CoursePriceRequest request, User currentUser) {
+        log.debug("Updating price for course ID: {} to {} by user: {}", id, request.price(), currentUser.getEmail());
+
+        Course course = courseRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Course not found with id: " + id));
+
+        boolean isOwner = course.getInstructor().getId().equals(currentUser.getId());
+        boolean isAdmin = currentUser.getRole() == Role.ADMIN;
+        if (!isOwner && !isAdmin) {
+            throw new ResourceNotFoundException("Course not found with id: " + id);
+        }
+
+        course.updatePrice(request.price());
+
         Course updatedCourse = courseRepository.save(course);
 
         List<Category> categories = categoryCourseRepository.findAllByCourseId(id);

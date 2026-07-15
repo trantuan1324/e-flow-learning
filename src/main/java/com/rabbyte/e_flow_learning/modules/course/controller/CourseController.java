@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.rabbyte.e_flow_learning.modules.course.dto.request.CoursePriceRequest;
 import com.rabbyte.e_flow_learning.modules.course.dto.request.CourseRequest;
 import com.rabbyte.e_flow_learning.modules.course.dto.response.CourseResponse;
 import com.rabbyte.e_flow_learning.modules.course.service.CourseService;
@@ -83,6 +84,17 @@ public class CourseController {
     ) {
         CourseResponse response = courseService.archiveCourse(id, currentUser);
         return ApiResponse.success("Course archived successfully", response);
+    }
+
+    @PatchMapping("/{id}/price")
+    @PreAuthorize("hasAnyAuthority('INSTRUCTOR', 'ADMIN')")
+    public ApiResponse<CourseResponse> updateCoursePrice(
+            @PathVariable UUID id,
+            @Valid @RequestBody CoursePriceRequest request,
+            @AuthenticationPrincipal User currentUser
+    ) {
+        CourseResponse response = courseService.updateCoursePrice(id, request, currentUser);
+        return ApiResponse.success("Course price updated successfully", response);
     }
 
     @GetMapping

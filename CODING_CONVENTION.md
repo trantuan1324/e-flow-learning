@@ -258,7 +258,21 @@ All code artifacts must follow consistent, industry-standard naming conventions 
   - Inject mocks manually.
   - Setup a custom `HandlerMethodArgumentResolver` to mock `@AuthenticationPrincipal` behavior (avoids loading Spring Security configuration, speeding up tests significantly).
   - _Jackson Warning_: When testing endpoints returning pages, construct `PageImpl` with a valid `PageRequest` (e.g., `PageRequest.of(0, 10)`) rather than unpaged, to prevent Jackson serialization errors on `getOffset()`.
+- **Test Structuring & Display Names**:
+  - Use JUnit 5's `@Nested` annotation to group tests logically by service method/endpoint (e.g., `class EnrollTests`, `class GetByIdTests`).
+  - **Sequential Case Numbering**: Every test case must have a `@DisplayName` prefix matching the format `"Case X: [Test Description]"` (e.g., `"Case 10: Very small positive price (0.01) should be treated as paid"`), with numbers increasing sequentially across all nested groups.
+- **Deep Verification**:
+  - Do not just assert that a save method "runs without exception."
+  - For creation/update operations, always use `ArgumentCaptor<T>` on the repository's `save` or `saveAndFlush` methods to intercept the entity and verify its state (e.g., status, audit timestamps, foreign key links, and price details).
+- **BigDecimal Testing**:
+  - When testing boundary conditions for money or prices, write dedicated tests for scale mismatch (e.g., verifying that price `new BigDecimal("0.00")` is correctly treated as zero via `compareTo` instead of `equals`) and small fractional values (e.g., `0.01` to test minimal non-zero boundaries).
 
-## 11. Others
+## 11. Concurrency & Race Condition Standards
+
+- **Avoid Check-then-Insert**: Do not check for resource existence/duplicates at the application level (e.g., calling `existsBy...`) right before inserting, as this creates a race condition.
+- **Atomic Database Constraints**: Rely on unique indexes or constraints in the database.
+- **Save and Flush**: When catching database-level integrity violations inside the service (e.g., duplicate key errors), use `repository.saveAndFlush(entity)` inside a try-catch block to force the database write immediately. Catch `org.springframework.dao.DataIntegrityViolationException` and translate it into a clean, custom business exception (e.g., `DuplicateEnrollmentException`).
+
+## 12. Others
 
 - Using English for comments in file code.

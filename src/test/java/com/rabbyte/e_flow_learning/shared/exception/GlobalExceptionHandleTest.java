@@ -64,6 +64,16 @@ class GlobalExceptionHandleTest {
                 .andExpect(jsonPath("$.timestamp", notNullValue()));
     }
 
+    @Test
+    void testHandleBusinessRuleViolationException() throws Exception {
+        mockMvc.perform(get("/test/business-rule-violation"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success", is(false)))
+                .andExpect(jsonPath("$.message", is("Business rule violation message")))
+                .andExpect(jsonPath("$.data", nullValue()))
+                .andExpect(jsonPath("$.timestamp", notNullValue()));
+    }
+
     @RestController
     static class TestController {
 
@@ -75,6 +85,11 @@ class GlobalExceptionHandleTest {
         @GetMapping("/test/notfound")
         public void throwNotFound() throws ResourceNotFoundException {
             throw new ResourceNotFoundException("Resource not found message");
+        }
+
+        @GetMapping("/test/business-rule-violation")
+        public void throwBusinessRuleViolation() {
+            throw new BusinessRuleViolationException("Business rule violation message");
         }
 
         @PostMapping("/test/validation")

@@ -19,6 +19,13 @@ repositories {
 }
 
 dependencies {
+	// Testcontainers
+	testImplementation(platform("org.testcontainers:testcontainers-bom:1.20.4"))
+    testImplementation("org.springframework.boot:spring-boot-testcontainers")
+    testImplementation("org.testcontainers:junit-jupiter")
+    testImplementation("org.testcontainers:postgresql")
+    
+
 	// JWT
 	implementation("io.jsonwebtoken:jjwt-api:0.13.0")
     runtimeOnly("io.jsonwebtoken:jjwt-impl:0.13.0")
@@ -34,6 +41,9 @@ dependencies {
 	// MapStruct
     implementation("org.mapstruct:mapstruct:1.6.3")
 	annotationProcessor("org.mapstruct:mapstruct-processor:1.6.3")
+
+	// Uuid creator
+	implementation("com.github.f4b6a3:uuid-creator:6.1.1")
 
 	implementation("org.springframework.boot:spring-boot-starter-security")
 	testImplementation("org.springframework.security:spring-security-test")

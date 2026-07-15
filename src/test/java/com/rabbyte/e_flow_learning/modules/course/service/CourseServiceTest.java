@@ -19,6 +19,7 @@ import org.springframework.data.domain.Pageable;
 
 import com.rabbyte.e_flow_learning.modules.course.constant.CourseStatus;
 import com.rabbyte.e_flow_learning.modules.course.domain.Course;
+import com.rabbyte.e_flow_learning.modules.course.dto.request.CoursePriceRequest;
 import com.rabbyte.e_flow_learning.modules.course.dto.request.CourseRequest;
 import com.rabbyte.e_flow_learning.modules.course.dto.response.CourseResponse;
 import com.rabbyte.e_flow_learning.modules.course.mapper.CourseMapper;
@@ -29,6 +30,7 @@ import com.rabbyte.e_flow_learning.modules.course.repository.category_course.Cat
 import com.rabbyte.e_flow_learning.modules.course.service.impl.CourseServiceImpl;
 import com.rabbyte.e_flow_learning.modules.user.constant.Role;
 import com.rabbyte.e_flow_learning.modules.user.domain.User;
+import com.rabbyte.e_flow_learning.shared.exception.BusinessRuleViolationException;
 import com.rabbyte.e_flow_learning.shared.exception.ConflictException;
 import com.rabbyte.e_flow_learning.shared.exception.ForbiddenException;
 import com.rabbyte.e_flow_learning.shared.exception.ResourceNotFoundException;
@@ -83,14 +85,15 @@ class CourseServiceTest {
         admin.setRole(Role.ADMIN);
 
         courseId = UUID.randomUUID();
-        course = new Course();
-        course.setId(courseId);
-        course.setTitle("Java Programming");
-        course.setDescription("Learn Java");
-        course.setThumbnailUrl("http://image.png");
-        course.setPrice(BigDecimal.valueOf(99.99));
-        course.setStatus(CourseStatus.DRAFT);
-        course.setInstructor(instructor);
+        course = Course.builder()
+                .id(courseId)
+                .title("Java Programming")
+                .description("Learn Java")
+                .thumbnailUrl("http://image.png")
+                .price(BigDecimal.valueOf(99.99))
+                .status(CourseStatus.DRAFT)
+                .instructor(instructor)
+                .build();
 
         courseResponse = new CourseResponse(
                 courseId,
@@ -102,14 +105,14 @@ class CourseServiceTest {
                 instructor.getId(),
                 Collections.emptySet(),
                 Instant.now(),
-                Instant.now()
-        );
+                Instant.now());
     }
 
     @Test
     void shouldCreateCourseSuccessfully() {
         // Given
-        CourseRequest request = new CourseRequest("Java Programming", "Learn Java from scratch", "http://image.png", BigDecimal.valueOf(99.99), null);
+        CourseRequest request = new CourseRequest("Java Programming", "Learn Java from scratch", "http://image.png",
+                BigDecimal.valueOf(99.99), null);
         when(courseRepository.save(any(Course.class))).thenReturn(course);
         when(courseMapper.toCourseResponse(any(Course.class), anySet())).thenReturn(courseResponse);
 
@@ -125,24 +128,25 @@ class CourseServiceTest {
     @Test
     void shouldThrowExceptionWhenCreatingCourseWithNegativePrice() {
         // Given
-        CourseRequest request = new CourseRequest("Java Programming", "Learn Java", "http://image.png", BigDecimal.valueOf(-10.00), null);
+        CourseRequest request = new CourseRequest("Java Programming", "Learn Java", "http://image.png",
+                BigDecimal.valueOf(-10.00), null);
 
         // When & Then
-        assertThrows(IllegalArgumentException.class, () -> courseService.createCourse(request, instructor));
+        assertThrows(BusinessRuleViolationException.class, () -> courseService.createCourse(request, instructor));
         verifyNoInteractions(courseRepository);
     }
 
     @Test
     void shouldUpdateCourseSuccessfully() {
         // Given
-        CourseRequest request = new CourseRequest("Updated Title", "Updated Description", "http://new.png", BigDecimal.valueOf(149.99), null);
+        CourseRequest request = new CourseRequest("Updated Title", "Updated Description", "http://new.png",
+                BigDecimal.valueOf(149.99), null);
         when(courseRepository.findById(courseId)).thenReturn(Optional.of(course));
         when(courseRepository.save(course)).thenReturn(course);
         when(categoryCourseRepository.findAllByCourseId(courseId)).thenReturn(Collections.emptyList());
         when(courseMapper.toCourseResponse(eq(course), anySet())).thenReturn(new CourseResponse(
                 courseId, request.title(), request.description(), request.thumbnailUrl(), request.price(),
-                CourseStatus.DRAFT.name(), instructor.getId(), Collections.emptySet(), Instant.now(), Instant.now()
-        ));
+                CourseStatus.DRAFT.name(), instructor.getId(), Collections.emptySet(), Instant.now(), Instant.now()));
 
         // When
         CourseResponse result = courseService.updateCourse(courseId, request, instructor);
@@ -156,7 +160,8 @@ class CourseServiceTest {
     @Test
     void shouldThrowForbiddenWhenNonOwnerUpdatesCourse() {
         // Given
-        CourseRequest request = new CourseRequest("Updated Title", "Updated Description", "http://new.png", BigDecimal.valueOf(149.99), null);
+        CourseRequest request = new CourseRequest("Updated Title", "Updated Description", "http://new.png",
+                BigDecimal.valueOf(149.99), null);
         when(courseRepository.findById(courseId)).thenReturn(Optional.of(course));
 
         // When & Then
@@ -189,15 +194,14 @@ class CourseServiceTest {
 
     @Test
     void shouldPublishCourseSuccessfully() {
-        // Given
-        course.setStatus(CourseStatus.DRAFT);
+        // Given - course is DRAFT by default from setUp()
         when(courseRepository.findById(courseId)).thenReturn(Optional.of(course));
         when(courseRepository.save(course)).thenReturn(course);
         when(categoryCourseRepository.findAllByCourseId(courseId)).thenReturn(Collections.emptyList());
         when(courseMapper.toCourseResponse(eq(course), anySet())).thenReturn(new CourseResponse(
                 courseId, course.getTitle(), course.getDescription(), course.getThumbnailUrl(), course.getPrice(),
-                CourseStatus.PUBLISHED.name(), instructor.getId(), Collections.emptySet(), Instant.now(), Instant.now()
-        ));
+                CourseStatus.PUBLISHED.name(), instructor.getId(), Collections.emptySet(), Instant.now(),
+                Instant.now()));
 
         // When
         CourseResponse result = courseService.publishCourse(courseId, instructor);
@@ -210,7 +214,7 @@ class CourseServiceTest {
     @Test
     void shouldThrowConflictWhenPublishingAlreadyPublishedCourse() {
         // Given
-        course.setStatus(CourseStatus.PUBLISHED);
+        course.publish();
         when(courseRepository.findById(courseId)).thenReturn(Optional.of(course));
 
         // When & Then
@@ -220,14 +224,14 @@ class CourseServiceTest {
     @Test
     void shouldArchiveCourseByOwnerSuccessfully() {
         // Given
-        course.setStatus(CourseStatus.PUBLISHED);
+        course.publish();
         when(courseRepository.findById(courseId)).thenReturn(Optional.of(course));
         when(courseRepository.save(course)).thenReturn(course);
         when(categoryCourseRepository.findAllByCourseId(courseId)).thenReturn(Collections.emptyList());
         when(courseMapper.toCourseResponse(eq(course), anySet())).thenReturn(new CourseResponse(
                 courseId, course.getTitle(), course.getDescription(), course.getThumbnailUrl(), course.getPrice(),
-                CourseStatus.ARCHIVED.name(), instructor.getId(), Collections.emptySet(), Instant.now(), Instant.now()
-        ));
+                CourseStatus.ARCHIVED.name(), instructor.getId(), Collections.emptySet(), Instant.now(),
+                Instant.now()));
 
         // When
         CourseResponse result = courseService.archiveCourse(courseId, instructor);
@@ -240,14 +244,14 @@ class CourseServiceTest {
     @Test
     void shouldArchiveCourseByAdminSuccessfully() {
         // Given
-        course.setStatus(CourseStatus.PUBLISHED);
+        course.publish();
         when(courseRepository.findById(courseId)).thenReturn(Optional.of(course));
         when(courseRepository.save(course)).thenReturn(course);
         when(categoryCourseRepository.findAllByCourseId(courseId)).thenReturn(Collections.emptyList());
         when(courseMapper.toCourseResponse(eq(course), anySet())).thenReturn(new CourseResponse(
                 courseId, course.getTitle(), course.getDescription(), course.getThumbnailUrl(), course.getPrice(),
-                CourseStatus.ARCHIVED.name(), instructor.getId(), Collections.emptySet(), Instant.now(), Instant.now()
-        ));
+                CourseStatus.ARCHIVED.name(), instructor.getId(), Collections.emptySet(), Instant.now(),
+                Instant.now()));
 
         // When
         CourseResponse result = courseService.archiveCourse(courseId, admin);
@@ -260,7 +264,6 @@ class CourseServiceTest {
     @Test
     void shouldThrowForbiddenWhenNonOwnerNonAdminArchivesCourse() {
         // Given
-        course.setStatus(CourseStatus.PUBLISHED);
         when(courseRepository.findById(courseId)).thenReturn(Optional.of(course));
 
         // When & Then
@@ -268,9 +271,57 @@ class CourseServiceTest {
     }
 
     @Test
+    void shouldThrowNotFoundWhenNonOwnerNonAdminUpdatesCoursePrice() {
+        // Given
+        when(courseRepository.findById(courseId)).thenReturn(Optional.of(course));
+
+        // When & Then
+        assertThrows(ResourceNotFoundException.class,
+                () -> courseService.updateCoursePrice(courseId, new CoursePriceRequest(BigDecimal.valueOf(150)), otherUser));
+    }
+
+    @Test
+    void shouldUpdateCoursePriceByOwnerSuccessfully() {
+        // Given
+        BigDecimal newPrice = BigDecimal.valueOf(150);
+        CoursePriceRequest priceRequest = new CoursePriceRequest(newPrice);
+        when(courseRepository.findById(courseId)).thenReturn(Optional.of(course));
+        when(courseRepository.save(course)).thenReturn(course);
+        when(categoryCourseRepository.findAllByCourseId(courseId)).thenReturn(Collections.emptyList());
+        when(courseMapper.toCourseResponse(eq(course), anySet())).thenReturn(courseResponse);
+
+        // When
+        CourseResponse result = courseService.updateCoursePrice(courseId, priceRequest, instructor);
+
+        // Then
+        assertNotNull(result);
+        assertEquals(newPrice, course.getPrice());
+        verify(courseRepository).save(course);
+    }
+
+    @Test
+    void shouldUpdateCoursePriceByAdminSuccessfully() {
+        // Given
+        BigDecimal newPrice = BigDecimal.valueOf(200);
+        CoursePriceRequest priceRequest = new CoursePriceRequest(newPrice);
+        when(courseRepository.findById(courseId)).thenReturn(Optional.of(course));
+        when(courseRepository.save(course)).thenReturn(course);
+        when(categoryCourseRepository.findAllByCourseId(courseId)).thenReturn(Collections.emptyList());
+        when(courseMapper.toCourseResponse(eq(course), anySet())).thenReturn(courseResponse);
+
+        // When
+        CourseResponse result = courseService.updateCoursePrice(courseId, priceRequest, admin);
+
+        // Then
+        assertNotNull(result);
+        assertEquals(newPrice, course.getPrice());
+        verify(courseRepository).save(course);
+    }
+
+    @Test
     void shouldGetPublishedCourseByIdWithoutAuthentication() {
         // Given
-        course.setStatus(CourseStatus.PUBLISHED);
+        course.publish();
         when(courseRepository.findById(courseId)).thenReturn(Optional.of(course));
         when(categoryCourseRepository.findAllByCourseId(courseId)).thenReturn(Collections.emptyList());
         when(courseMapper.toCourseResponse(eq(course), anySet())).thenReturn(courseResponse);
@@ -285,8 +336,7 @@ class CourseServiceTest {
 
     @Test
     void shouldGetDraftCourseByIdForOwner() {
-        // Given
-        course.setStatus(CourseStatus.DRAFT);
+        // Given - course is DRAFT by default from setUp()
         when(courseRepository.findById(courseId)).thenReturn(Optional.of(course));
         when(categoryCourseRepository.findAllByCourseId(courseId)).thenReturn(Collections.emptyList());
         when(courseMapper.toCourseResponse(eq(course), anySet())).thenReturn(courseResponse);
@@ -300,8 +350,7 @@ class CourseServiceTest {
 
     @Test
     void shouldThrowNotFoundForDraftCourseByOtherUser() {
-        // Given
-        course.setStatus(CourseStatus.DRAFT);
+        // Given - course is DRAFT by default from setUp()
         when(courseRepository.findById(courseId)).thenReturn(Optional.of(course));
 
         // When & Then

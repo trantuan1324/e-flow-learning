@@ -25,6 +25,7 @@ import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
 
+import com.rabbyte.e_flow_learning.modules.course.dto.request.CoursePriceRequest;
 import com.rabbyte.e_flow_learning.modules.course.dto.request.CourseRequest;
 import com.rabbyte.e_flow_learning.modules.course.dto.response.CourseResponse;
 import com.rabbyte.e_flow_learning.modules.course.service.CourseService;
@@ -183,6 +184,44 @@ class CourseControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.status").value("ARCHIVED"));
+    }
+
+    @Test
+    void shouldUpdateCoursePriceSuccessfully() throws Exception {
+        // Given
+        UUID courseId = UUID.randomUUID();
+        String requestBody = "{\"price\":149.99}";
+        CourseResponse response = new CourseResponse(
+                courseId, "Java", "Learn Java", "url", BigDecimal.valueOf(149.99),
+                "PUBLISHED", currentUser.getId(), Collections.emptySet(), Instant.now(), Instant.now()
+        );
+
+        when(courseService.updateCoursePrice(eq(courseId), any(CoursePriceRequest.class), any(User.class))).thenReturn(response);
+
+        // When & Then
+        mockMvc.perform(patch("/api/v1/courses/{id}/price", courseId)
+                         .contentType(MediaType.APPLICATION_JSON)
+                         .content(requestBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.message").value("Course price updated successfully"))
+                .andExpect(jsonPath("$.data.price").value(149.99));
+    }
+
+    @Test
+    void shouldFailValidationWhenUpdatingCoursePriceWithNegativePrice() throws Exception {
+        // Given
+        UUID courseId = UUID.randomUUID();
+        String requestBody = "{\"price\":-10.00}";
+
+        // When & Then
+        mockMvc.perform(patch("/api/v1/courses/{id}/price", courseId)
+                         .contentType(MediaType.APPLICATION_JSON)
+                         .content(requestBody))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.message").value("Validation failed"))
+                .andExpect(jsonPath("$.data.price").value("Price must not be negative"));
     }
 
     @Test
